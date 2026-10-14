@@ -5,6 +5,11 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>finplanner-web</title>
+    <script>
+      try {
+        if (localStorage.getItem('finplanner:theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
+      } catch (e) { /* private browsing or storage disabled — falls back to light, no crash */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>
