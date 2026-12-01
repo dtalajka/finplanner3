@@ -46,7 +46,9 @@ public static class SettlementCalculator
         var totalExpected = users.ToDictionary(user => user.Id, _ => 0m);
         var poolContribution = 0m;
         var unattributedAmount = 0m;
-        var categoryTotals = new Dictionary<long?, CategoryAccumulator>();
+        // Dictionary keys cannot be null, so uncategorized expenses (category_id IS NULL) get their own bucket.
+        var categoryTotals = new Dictionary<long, CategoryAccumulator>();
+        CategoryAccumulator? uncategorizedTotals = null;
 
         // Only EXPENSE-shaped transactions are allocated — never transfers or income (I-A4).
         var expenses = actualTransactions.Where(item =>
@@ -87,12 +89,19 @@ public static class SettlementCalculator
             else
                 poolContribution += expense.Amount;
 
-            var categoryKey = expense.CategoryId;
-            if (!categoryTotals.TryGetValue(categoryKey, out var bucket))
+            CategoryAccumulator bucket;
+            if (expense.CategoryId is { } expenseCategoryId)
             {
-                var categoryName = categoryKey is { } id && categoryById.TryGetValue(id, out var category) ? category.Name : "Family default";
-                bucket = new CategoryAccumulator { Name = categoryName, Method = rule.Method.ToString() };
-                categoryTotals[categoryKey] = bucket;
+                if (!categoryTotals.TryGetValue(expenseCategoryId, out bucket!))
+                {
+                    var categoryName = categoryById.TryGetValue(expenseCategoryId, out var category) ? category.Name : "Family default";
+                    bucket = new CategoryAccumulator { Name = categoryName, Method = rule.Method.ToString() };
+                    categoryTotals[expenseCategoryId] = bucket;
+                }
+            }
+            else
+            {
+                bucket = uncategorizedTotals ??= new CategoryAccumulator { Name = "Family default", Method = rule.Method.ToString() };
             }
             bucket.Total += expense.Amount;
             foreach (var (userId, share) in expectedShares)
@@ -104,6 +113,9 @@ public static class SettlementCalculator
 
         var categoryResults = categoryTotals.Select(entry => new CategorySettlement(
             entry.Key, entry.Value.Name, entry.Value.Method, entry.Value.Total, entry.Value.PerUser)).ToList();
+        if (uncategorizedTotals is not null)
+            categoryResults.Add(new CategorySettlement(
+                null, uncategorizedTotals.Name, uncategorizedTotals.Method, uncategorizedTotals.Total, uncategorizedTotals.PerUser));
 
         return new SettlementResult(from, to, userResults, poolContribution, unattributedAmount, categoryResults);
     }

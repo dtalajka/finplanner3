@@ -31,7 +31,7 @@ public sealed class FinPlannerDbContext(DbContextOptions<FinPlannerDbContext> op
             entity.Property(family => family.DefaultMinimumReserve).HasColumnName("default_minimum_reserve").HasPrecision(14, 2).HasDefaultValue(0m);
             entity.Property(family => family.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
             entity.Property(family => family.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
-            entity.HasCheckConstraint("family_default_minimum_reserve_chk", "default_minimum_reserve >= 0");
+            entity.ToTable(t => t.HasCheckConstraint("family_default_minimum_reserve_chk", "default_minimum_reserve >= 0"));
         });
 
         modelBuilder.Entity<User>(entity =>
@@ -52,7 +52,7 @@ public sealed class FinPlannerDbContext(DbContextOptions<FinPlannerDbContext> op
             // stored pre-normalized to lowercase (AuthController.NormalizeEmail), so a plain unique index here
             // already gives case-insensitive uniqueness without a citext extension or expression index.
             entity.HasIndex(user => user.Email).IsUnique().HasDatabaseName("uq_app_user_email");
-            entity.HasCheckConstraint("app_user_role_chk", "role IN ('OWNER', 'MEMBER')");
+            entity.ToTable(t => t.HasCheckConstraint("app_user_role_chk", "role IN ('OWNER', 'MEMBER')"));
         });
 
         modelBuilder.Entity<Plan>(entity =>
@@ -70,7 +70,7 @@ public sealed class FinPlannerDbContext(DbContextOptions<FinPlannerDbContext> op
             entity.Property(plan => plan.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
             entity.HasOne<Family>().WithMany().HasForeignKey(plan => plan.FamilyId).OnDelete(DeleteBehavior.NoAction);
             entity.HasIndex(plan => plan.FamilyId).IsUnique().HasFilter("is_default").HasDatabaseName("uq_plan_family_default");
-            entity.HasCheckConstraint("plan_minimum_reserve_chk", "minimum_reserve IS NULL OR minimum_reserve >= 0");
+            entity.ToTable(t => t.HasCheckConstraint("plan_minimum_reserve_chk", "minimum_reserve IS NULL OR minimum_reserve >= 0"));
         });
 
         modelBuilder.Entity<Goal>(entity =>
@@ -94,8 +94,8 @@ public sealed class FinPlannerDbContext(DbContextOptions<FinPlannerDbContext> op
             entity.HasOne<RecurringRule>().WithMany().HasForeignKey(goal => goal.RecurringRuleId).OnDelete(DeleteBehavior.NoAction);
             entity.HasIndex(goal => goal.FamilyId).HasDatabaseName("idx_goal_family");
             entity.HasIndex(goal => goal.PlanId).HasDatabaseName("idx_goal_plan");
-            entity.HasCheckConstraint("goal_target_amount_chk", "target_amount > 0");
-            entity.HasCheckConstraint("goal_priority_chk", "priority IN ('HARD', 'SOFT')");
+            entity.ToTable(t => t.HasCheckConstraint("goal_target_amount_chk", "target_amount > 0"));
+            entity.ToTable(t => t.HasCheckConstraint("goal_priority_chk", "priority IN ('HARD', 'SOFT')"));
         });
 
         modelBuilder.Entity<Account>(entity =>
@@ -115,7 +115,7 @@ public sealed class FinPlannerDbContext(DbContextOptions<FinPlannerDbContext> op
             entity.HasOne<User>().WithMany().HasForeignKey(account => account.OwnerUserId).OnDelete(DeleteBehavior.NoAction);
             entity.HasIndex(account => account.FamilyId).HasDatabaseName("idx_account_family");
             entity.HasIndex(account => account.OwnerUserId).HasDatabaseName("idx_account_owner");
-            entity.HasCheckConstraint("account_currency_chk", "currency ~ '^[A-Z]{3}$'");
+            entity.ToTable(t => t.HasCheckConstraint("account_currency_chk", "currency ~ '^[A-Z]{3}$'"));
         });
 
         modelBuilder.Entity<Category>(entity =>
@@ -131,7 +131,7 @@ public sealed class FinPlannerDbContext(DbContextOptions<FinPlannerDbContext> op
             entity.Property(category => category.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
             entity.HasOne<Family>().WithMany().HasForeignKey(category => category.FamilyId).OnDelete(DeleteBehavior.NoAction);
             entity.HasIndex(category => new { category.FamilyId, category.Name }).IsUnique().HasDatabaseName("category_name_uq");
-            entity.HasCheckConstraint("category_type_chk", "type IN ('INCOME', 'EXPENSE')");
+            entity.ToTable(t => t.HasCheckConstraint("category_type_chk", "type IN ('INCOME', 'EXPENSE')"));
         });
 
         ConfigureRecurring(modelBuilder.Entity<RecurringRule>());
@@ -156,7 +156,7 @@ public sealed class FinPlannerDbContext(DbContextOptions<FinPlannerDbContext> op
         // the "which rule wins" ambiguity that Part L's I-A3 (category-specific beats family-default) assumes is unambiguous.
         entity.HasIndex(item => new { item.FamilyId, item.CategoryId }).IsUnique().HasFilter("active AND category_id IS NOT NULL").HasDatabaseName("uq_expense_allocation_rule_family_category");
         entity.HasIndex(item => item.FamilyId).IsUnique().HasFilter("active AND category_id IS NULL").HasDatabaseName("uq_expense_allocation_rule_family_default");
-        entity.HasCheckConstraint("expense_allocation_rule_method_chk", "method IN ('FIXED_PERCENTAGE', 'EQUAL', 'INCOME_RATIO', 'FIXED_AMOUNT')");
+        entity.ToTable(t => t.HasCheckConstraint("expense_allocation_rule_method_chk", "method IN ('FIXED_PERCENTAGE', 'EQUAL', 'INCOME_RATIO', 'FIXED_AMOUNT')"));
     }
 
     private static void ConfigureAllocationShare(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<ExpenseAllocationShare> entity)
@@ -171,8 +171,8 @@ public sealed class FinPlannerDbContext(DbContextOptions<FinPlannerDbContext> op
         entity.HasOne<User>().WithMany().HasForeignKey(item => item.UserId).OnDelete(DeleteBehavior.NoAction);
         entity.HasIndex(item => item.AllocationRuleId).HasDatabaseName("idx_expense_allocation_share_rule");
         entity.HasIndex(item => new { item.AllocationRuleId, item.UserId }).IsUnique().HasDatabaseName("uq_expense_allocation_share_rule_user");
-        entity.HasCheckConstraint("expense_allocation_share_percentage_chk", "percentage IS NULL OR (percentage >= 0 AND percentage <= 100)");
-        entity.HasCheckConstraint("expense_allocation_share_fixed_amount_chk", "fixed_amount IS NULL OR fixed_amount >= 0");
+        entity.ToTable(t => t.HasCheckConstraint("expense_allocation_share_percentage_chk", "percentage IS NULL OR (percentage >= 0 AND percentage <= 100)"));
+        entity.ToTable(t => t.HasCheckConstraint("expense_allocation_share_fixed_amount_chk", "fixed_amount IS NULL OR fixed_amount >= 0"));
     }
 
     private static string MethodToColumn(ExpenseAllocationMethod method) => method switch
@@ -200,7 +200,16 @@ public sealed class FinPlannerDbContext(DbContextOptions<FinPlannerDbContext> op
         entity.HasOne<Domain.Family>().WithMany().HasForeignKey(item => item.FamilyId).OnDelete(DeleteBehavior.NoAction); entity.HasOne<Domain.Plan>().WithMany().HasForeignKey(item => item.PlanId).OnDelete(DeleteBehavior.NoAction); entity.HasOne<Account>().WithMany().HasForeignKey(item => item.FromAccountId).OnDelete(DeleteBehavior.NoAction); entity.HasOne<Account>().WithMany().HasForeignKey(item => item.ToAccountId).OnDelete(DeleteBehavior.NoAction); entity.HasOne<Category>().WithMany().HasForeignKey(item => item.CategoryId).OnDelete(DeleteBehavior.NoAction);
         entity.HasIndex(item => item.FamilyId).HasDatabaseName("idx_recurring_rule_family");
         entity.HasIndex(item => item.PlanId).HasDatabaseName("idx_recurring_rule_plan");
-        entity.HasCheckConstraint("recurring_amount_chk", "amount > 0").HasCheckConstraint("recurring_frequency_chk", "frequency IN ('DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY')").HasCheckConstraint("recurring_day_chk", "day_of_month IS NULL OR day_of_month BETWEEN 1 AND 31").HasCheckConstraint("recurring_dates_chk", "end_date IS NULL OR end_date >= start_date").HasCheckConstraint("recurring_account_chk", "from_account_id IS NOT NULL OR to_account_id IS NOT NULL").HasCheckConstraint("recurring_same_account_chk", "from_account_id IS NULL OR to_account_id IS NULL OR from_account_id <> to_account_id").HasCheckConstraint("recurring_transfer_category_chk", "(from_account_id IS NOT NULL AND to_account_id IS NOT NULL AND category_id IS NULL) OR NOT (from_account_id IS NOT NULL AND to_account_id IS NOT NULL)");
+        entity.ToTable(t =>
+        {
+            t.HasCheckConstraint("recurring_amount_chk", "amount > 0");
+            t.HasCheckConstraint("recurring_frequency_chk", "frequency IN ('DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY')");
+            t.HasCheckConstraint("recurring_day_chk", "day_of_month IS NULL OR day_of_month BETWEEN 1 AND 31");
+            t.HasCheckConstraint("recurring_dates_chk", "end_date IS NULL OR end_date >= start_date");
+            t.HasCheckConstraint("recurring_account_chk", "from_account_id IS NOT NULL OR to_account_id IS NOT NULL");
+            t.HasCheckConstraint("recurring_same_account_chk", "from_account_id IS NULL OR to_account_id IS NULL OR from_account_id <> to_account_id");
+            t.HasCheckConstraint("recurring_transfer_category_chk", "(from_account_id IS NOT NULL AND to_account_id IS NOT NULL AND category_id IS NULL) OR NOT (from_account_id IS NOT NULL AND to_account_id IS NOT NULL)");
+        });
     }
 
     private static void ConfigurePlanned(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<PlannedTransaction> entity)
@@ -210,7 +219,13 @@ public sealed class FinPlannerDbContext(DbContextOptions<FinPlannerDbContext> op
         entity.HasIndex(item => item.FamilyId).HasDatabaseName("idx_planned_transaction_family");
         entity.HasIndex(item => item.PlanId).HasDatabaseName("idx_planned_transaction_plan");
         entity.HasIndex(item => item.GoalId).HasDatabaseName("idx_planned_transaction_goal");
-        entity.HasCheckConstraint("planned_amount_chk", "amount > 0").HasCheckConstraint("planned_account_chk", "from_account_id IS NOT NULL OR to_account_id IS NOT NULL").HasCheckConstraint("planned_same_account_chk", "from_account_id IS NULL OR to_account_id IS NULL OR from_account_id <> to_account_id").HasCheckConstraint("planned_transfer_category_chk", "(from_account_id IS NOT NULL AND to_account_id IS NOT NULL AND category_id IS NULL) OR NOT (from_account_id IS NOT NULL AND to_account_id IS NOT NULL)");
+        entity.ToTable(t =>
+        {
+            t.HasCheckConstraint("planned_amount_chk", "amount > 0");
+            t.HasCheckConstraint("planned_account_chk", "from_account_id IS NOT NULL OR to_account_id IS NOT NULL");
+            t.HasCheckConstraint("planned_same_account_chk", "from_account_id IS NULL OR to_account_id IS NULL OR from_account_id <> to_account_id");
+            t.HasCheckConstraint("planned_transfer_category_chk", "(from_account_id IS NOT NULL AND to_account_id IS NOT NULL AND category_id IS NULL) OR NOT (from_account_id IS NOT NULL AND to_account_id IS NOT NULL)");
+        });
     }
 
     private static void ConfigureActual(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<ActualTransaction> entity)
@@ -220,6 +235,12 @@ public sealed class FinPlannerDbContext(DbContextOptions<FinPlannerDbContext> op
         entity.HasIndex(item => item.FamilyId).HasDatabaseName("idx_actual_transaction_family");
         entity.HasIndex(item => item.GoalId).HasDatabaseName("idx_actual_transaction_goal");
         entity.HasIndex(item => item.PlannedTransactionId).IsUnique().HasFilter("planned_transaction_id IS NOT NULL").HasDatabaseName("uq_actual_transaction_planned");
-        entity.HasCheckConstraint("actual_amount_chk", "amount > 0").HasCheckConstraint("actual_account_chk", "from_account_id IS NOT NULL OR to_account_id IS NOT NULL").HasCheckConstraint("actual_same_account_chk", "from_account_id IS NULL OR to_account_id IS NULL OR from_account_id <> to_account_id").HasCheckConstraint("actual_transfer_category_chk", "(from_account_id IS NOT NULL AND to_account_id IS NOT NULL AND category_id IS NULL) OR NOT (from_account_id IS NOT NULL AND to_account_id IS NOT NULL)");
+        entity.ToTable(t =>
+        {
+            t.HasCheckConstraint("actual_amount_chk", "amount > 0");
+            t.HasCheckConstraint("actual_account_chk", "from_account_id IS NOT NULL OR to_account_id IS NOT NULL");
+            t.HasCheckConstraint("actual_same_account_chk", "from_account_id IS NULL OR to_account_id IS NULL OR from_account_id <> to_account_id");
+            t.HasCheckConstraint("actual_transfer_category_chk", "(from_account_id IS NOT NULL AND to_account_id IS NOT NULL AND category_id IS NULL) OR NOT (from_account_id IS NOT NULL AND to_account_id IS NOT NULL)");
+        });
     }
 }

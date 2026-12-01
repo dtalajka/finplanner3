@@ -75,6 +75,38 @@ public class SettlementCalculatorTests
     }
 
     [Fact]
+    public void UncategorizedExpense_WithFamilyDefaultRule_IsAllocated_AndReportedUnderNullCategory()
+    {
+        var userA = MakeUser(1, "A");
+        var userB = MakeUser(2, "B");
+        var pooled = MakeAccount(1, "Joint", ownerUserId: null);
+        var groceries = MakeCategory(1, "Groceries");
+        var familyDefault = MakeRule(1, categoryId: null, ExpenseAllocationMethod.Equal);
+        var shares = new List<ExpenseAllocationShare> { MakeShare(1, familyDefault.Id, 1), MakeShare(2, familyDefault.Id, 2) };
+
+        var actuals = new List<ActualTransaction>
+        {
+            MakeExpense(1, new DateOnly(2026, 7, 10), 100m, pooled.Id, categoryId: null), // no category at all
+            MakeExpense(2, new DateOnly(2026, 7, 11), 40m, pooled.Id, groceries.Id),
+            MakeExpense(3, new DateOnly(2026, 7, 12), 20m, pooled.Id, categoryId: null),
+        };
+
+        var result = SettlementCalculator.Build(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31),
+            [userA, userB], [pooled], [groceries], actuals, [familyDefault], shares, new Dictionary<long, decimal>());
+
+        Assert.Equal(80m, result.Users.Single(u => u.UserId == 1).TotalExpectedContribution);
+        Assert.Equal(80m, result.Users.Single(u => u.UserId == 2).TotalExpectedContribution);
+        Assert.Equal(160m, result.PoolContribution);
+
+        Assert.Equal(2, result.Categories.Count);
+        var uncategorized = result.Categories.Single(c => c.CategoryId is null);
+        Assert.Equal(120m, uncategorized.TotalAmount);
+        Assert.Equal(60m, uncategorized.PerUserExpected[1]);
+        Assert.Equal(60m, uncategorized.PerUserExpected[2]);
+        Assert.Equal(40m, result.Categories.Single(c => c.CategoryId == groceries.Id).TotalAmount);
+    }
+
+    [Fact]
     public void UnallocatedExpense_PaidFromPooledAccount_GoesToUnattributedAmount_NotPoolContribution()
     {
         var userA = MakeUser(1, "A");

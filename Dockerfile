@@ -32,7 +32,7 @@ RUN dotnet test FinPlanner.slnx -c Release --no-build --logger "trx;LogFileName=
 
 # ---------- publish: API binaries + EF Core migrations bundle ----------
 FROM build AS publish
-ARG EF_TOOL_VERSION=10.0.11
+ARG EF_TOOL_VERSION=10.0.15
 RUN dotnet tool install --global dotnet-ef --version ${EF_TOOL_VERSION}
 ENV PATH="$PATH:/root/.dotnet/tools"
 RUN dotnet publish src/FinPlanner.Api/FinPlanner.Api.csproj -c Release --no-build -o /app/publish \
